@@ -1,0 +1,27 @@
+{
+  "machines": [
+    {
+      "kind": "device",
+      "id": 1,
+      "name": "node-test-01",
+      "macs": ["02:00:00:00:00:01"],
+      "platform": {
+        "slug": "ubuntu-2604",
+        "name": "Ubuntu 26.04",
+        "installer": "ubuntu-autoinstall",
+        "assets_dir": "ubuntu/2604",
+        "iso_name": "ubuntu-26.04-live-server-amd64.iso"
+      },
+      "role": {"slug": "docker-node", "onboarding_template": 0},
+      "reinstall": true,
+      "state": "idle",
+      "state_since": "2026-12-01T10:00:00Z"
+    },
+    {
+      "kind": "vm",
+      "id": 2,
+      "name": "node-test-02",
+      "macs": ["02:00:00:00:00:02"]
+    }
+  ]
+}

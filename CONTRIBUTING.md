@@ -28,7 +28,7 @@ Thank you for your interest. This file explains how a change gets through the qu
    gofmt -s -l .                      # must print nothing
    go vet ./...
    go test ./... -race -coverprofile=cover.out
-   ./scripts/coverage-gate-strict.sh cover.out cmd/bootpilot:60 internal/core:85 internal/callback:90
+   ./scripts/coverage-gate-strict.sh cover.out cmd/bootpilot:60 internal/core:85 internal/callback:90 internal/config:75 internal/inventory/static:75
    ./scripts/check-core-imports.sh
    golangci-lint run ./...
    ```

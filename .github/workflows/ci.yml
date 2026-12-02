@@ -59,7 +59,9 @@ jobs:
           ./scripts/coverage-gate-strict.sh cover.out \
             cmd/bootpilot:60 \
             internal/core:85 \
-            internal/callback:90
+            internal/callback:90 \
+            internal/config:75 \
+            internal/inventory/static:75
       - name: Core imports no provider implementation (ADR-0001)
         run: ./scripts/check-core-imports.sh
 
