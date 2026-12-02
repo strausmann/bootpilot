@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"log/slog"
+	"net"
 	"strconv"
 	"strings"
 	"testing"
@@ -45,6 +46,20 @@ func TestReportLogsEventAndMachine(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("log line lacks %q: %s", want, out)
 		}
+	}
+}
+
+func TestReportLogsTheMAC(t *testing.T) {
+	var buf bytes.Buffer
+	_, err := New(newLogger(&buf)).Report(context.Background(), machine(), provider.Result{
+		Event: provider.EventSuccess,
+		MAC:   net.HardwareAddr{0x02, 0x00, 0x00, 0x00, 0x00, 0x01},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out := buf.String(); !strings.Contains(out, "mac=02:00:00:00:00:01") {
+		t.Errorf("log line lacks the MAC: %s", out)
 	}
 }
 

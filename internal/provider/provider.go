@@ -98,11 +98,13 @@ const (
 )
 
 // Result is one report from an installing machine. Event is one of EventStarted, EventSuccess
-// and EventFailure.
+// and EventFailure. MAC is the address the report was authenticated for (core.Machine does not
+// carry it); reporters that need to name the machine to an outside system use it.
 type Result struct {
 	Event   string
 	Message string
 	At      time.Time
+	MAC     net.HardwareAddr
 }
 
 // Reporter passes a result on to an external system. The returned note is a short text for the

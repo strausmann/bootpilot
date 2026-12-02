@@ -47,6 +47,7 @@ func (r *Reporter) Report(ctx context.Context, m core.Machine, res provider.Resu
 		slog.String("machine", m.Name),
 		slog.String("kind", string(m.Ref.Kind)),
 		slog.Int64("id", m.Ref.ID),
+		slog.String("mac", res.MAC.String()),
 		slog.Time("at", res.At),
 		slog.Int("message_bytes", len(res.Message)),
 	)
