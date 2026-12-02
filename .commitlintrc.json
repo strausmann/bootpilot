@@ -1,0 +1,10 @@
+{
+  "extends": ["@commitlint/config-conventional"],
+  "rules": {
+    "scope-enum": [2, "always", [
+      "adr", "boottarget", "broker", "callback", "ci", "config", "core", "deps", "docker",
+      "docs", "httpapi", "installer", "inventory", "netbox", "provider", "release", "reporter",
+      "throttle"
+    ]]
+  }
+}
