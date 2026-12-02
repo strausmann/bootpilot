@@ -20,6 +20,8 @@ import (
 var update = flag.Bool("update", false, "rewrite the golden files")
 
 const (
+	andLine        = "x && chain http://198.51.100.9/x"
+	orLine         = "x || chain http://198.51.100.9/x"
 	testInstallURL = "http://192.0.2.10:8081/v1/install?mac=02%3A00%3A00%3A00%3A00%3A01"
 	evilLine       = "x\nchain http://198.51.100.9/evil"
 )
@@ -179,7 +181,7 @@ func TestRenderRestrictedHasNoInstall(t *testing.T) {
 }
 
 func TestRenderRejectsInjection(t *testing.T) {
-	for _, evil := range []string{evilLine, "${foo}", "a$b{c}d"} {
+	for _, evil := range []string{evilLine, "${foo}", "a$b{c}d", andLine, orLine, "x; chain http://198.51.100.9/x"} {
 		t.Run("title", func(t *testing.T) {
 			s := baseScript()
 			s.OfferInstall = true
@@ -229,6 +231,16 @@ func assertSafe(t *testing.T, out string) {
 		if strings.Contains(l, "${foo}") {
 			t.Errorf("variable reference survived: %q", l)
 		}
+		if strings.Contains(l, "&&") {
+			t.Errorf("iPXE operator && in line: %q", l)
+		}
+		if strings.Contains(l, "||") && !(strings.HasSuffix(l, " || goto fail") || strings.HasSuffix(l, " || goto local")) ||
+			strings.Count(l, "||") > 1 {
+			t.Errorf("unexpected || in line: %q", l)
+		}
+		if strings.Contains(l, ";") && !strings.HasPrefix(l, "kernel ") {
+			t.Errorf("; outside the kernel line: %q", l)
+		}
 		if strings.ContainsAny(l, "${}") && l != "goto ${bp_target}" {
 			t.Errorf("unexpected $, { or } in line: %q", l)
 		}
@@ -266,7 +278,7 @@ func TestRenderDropsUnsafeInstallURL(t *testing.T) {
 	for _, u := range []string{
 		"", "ftp://192.0.2.10/x", "http://192.0.2.10/$x", "http://192.0.2.10/${x}", "//192.0.2.10/x",
 		"http://192.0.2.10/a\nchain http://198.51.100.9/evil", "http://192.0.2.10/a#frag",
-		"http:///x", "::not a url",
+		"http:///x", "::not a url", "http://192.0.2.10/a?b=1&&chain",
 	} {
 		s := baseScript()
 		s.OfferInstall, s.Default, s.InstallURL = true, core.DefaultInstall, u
@@ -284,6 +296,16 @@ func TestURLSpaceIsEscaped(t *testing.T) {
 	out := renderInstall(t, spec, baseScript())
 	if !strings.Contains(out, "\nshim http://192.0.2.20/a%20b || goto fail\n") {
 		t.Errorf("space not escaped:\n%s", out)
+	}
+}
+
+// A pipe pair in a URL is escaped by net/url, so it cannot act as the || operator.
+func TestURLPipesAreEscaped(t *testing.T) {
+	spec := baseSpec()
+	spec.InitrdURL = "http://192.0.2.20/a||chain"
+	out := renderInstall(t, spec, baseScript())
+	if !strings.Contains(out, "\ninitrd http://192.0.2.20/a%7C%7Cchain || goto fail\n") {
+		t.Errorf("pipes not escaped:\n%s", out)
 	}
 }
 
@@ -356,6 +378,13 @@ func TestRenderInstallRejects(t *testing.T) {
 		{"cmdline newline", func(s *provider.InstallSpec) { s.Cmdline = "a\nb" }},
 		{"cmdline carriage return", func(s *provider.InstallSpec) { s.Cmdline = "a\rb" }},
 		{"cmdline tab", func(s *provider.InstallSpec) { s.Cmdline = "a\tb" }},
+		{"cmdline and", func(s *provider.InstallSpec) { s.Cmdline = "a && chain http://198.51.100.9/x" }},
+		{"cmdline single ampersand", func(s *provider.InstallSpec) { s.Cmdline = "a=1&b=2" }},
+		{"cmdline or", func(s *provider.InstallSpec) { s.Cmdline = "a || chain http://198.51.100.9/x" }},
+		{"cmdline semicolon before space", func(s *provider.InstallSpec) { s.Cmdline = "a; chain http://198.51.100.9/x" }},
+		{"cmdline semicolon after space", func(s *provider.InstallSpec) { s.Cmdline = "a ;chain" }},
+		{"cmdline semicolon at start", func(s *provider.InstallSpec) { s.Cmdline = ";a" }},
+		{"cmdline semicolon at end", func(s *provider.InstallSpec) { s.Cmdline = "a;" }},
 		{"cmdline pipe", func(s *provider.InstallSpec) { s.Cmdline = "a || b" }},
 		{"cmdline quote", func(s *provider.InstallSpec) { s.Cmdline = `a="b"` }},
 		{"cmdline hash", func(s *provider.InstallSpec) { s.Cmdline = "a #b" }},
@@ -367,6 +396,7 @@ func TestRenderInstallRejects(t *testing.T) {
 		{"initrd empty", func(s *provider.InstallSpec) { s.InitrdURL = "" }},
 		{"shim empty", func(s *provider.InstallSpec) { s.ShimURL = "" }},
 		{"kernel dollar", func(s *provider.InstallSpec) { s.KernelURL = "http://192.0.2.20/$x" }},
+		{"kernel double ampersand", func(s *provider.InstallSpec) { s.KernelURL = "http://192.0.2.20/a?b=1&&c=2" }},
 		{"kernel scheme", func(s *provider.InstallSpec) { s.KernelURL = "file:///etc/passwd" }},
 		{"initrd newline", func(s *provider.InstallSpec) { s.InitrdURL = "http://192.0.2.20/a\nboot" }},
 		{"shim userinfo", func(s *provider.InstallSpec) { s.ShimURL = "http://user:pw@192.0.2.20/a" }},

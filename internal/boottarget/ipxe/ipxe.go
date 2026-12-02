@@ -7,6 +7,8 @@
 //     Dropping is safe for text that is only displayed.
 //   - URLs are parsed with net/url, rebuilt from the parsed value and then checked against an
 //     allowlist. A URL that fails makes the offer disappear (menu) or the render fail (install).
+//   - iPXE joins commands with && and ||, so neither & nor | is allowed in any text that is not a
+//     URL; in a URL only a single & between query parameters is.
 //   - The kernel command line is not cleaned but checked, and rejected as a whole: a command
 //     line with a character silently removed would start an installation that differs from the
 //     one that was asked for.
@@ -41,8 +43,8 @@ func (*Target) Platform() string { return "ipxe" }
 
 const (
 	titleAllowed   = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 ._:/-"
-	noticeAllowed  = titleAllowed + "=?&"
-	cmdlineAllowed = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 ._:/=,;?&@-"
+	noticeAllowed  = titleAllowed + "=?"
+	cmdlineAllowed = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 ._:/=,;?@-"
 	urlAllowed     = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._~:/?&=%@,;+-[]"
 )
 
@@ -67,7 +69,8 @@ func checkedURL(raw string) (string, error) {
 		return "", fmt.Errorf("%w: not an http(s) URL", ErrInvalid)
 	}
 	s := u.String()
-	if strings.Trim(s, urlAllowed) != "" {
+	// iPXE reads && as an operator between commands; one & between query parameters is fine.
+	if strings.Trim(s, urlAllowed) != "" || strings.Contains(s, "&&") {
 		return "", fmt.Errorf("%w: URL has characters outside the allowlist", ErrInvalid)
 	}
 	return s, nil
@@ -77,6 +80,13 @@ func checkedURL(raw string) (string, error) {
 func checkedCmdline(s string) (string, error) {
 	if strings.Trim(s, cmdlineAllowed) != "" || s != strings.TrimSpace(s) || strings.Contains(s, "  ") {
 		return "", fmt.Errorf("%w: kernel command line has characters outside the allowlist", ErrInvalid)
+	}
+	// A semicolon is only needed inside a parameter (ds=nocloud;s=...). Next to a space it
+	// would look like a command separator to anyone reading the script.
+	for i := 0; i < len(s); i++ {
+		if s[i] == ';' && (i == 0 || i == len(s)-1 || s[i-1] == ' ' || s[i+1] == ' ') {
+			return "", fmt.Errorf("%w: semicolon outside a parameter", ErrInvalid)
+		}
 	}
 	return s, nil
 }
