@@ -259,8 +259,22 @@ func TestLoadRejectedValuesStayOutOfErrors(t *testing.T) {
 			}
 		})
 	}
+	// A rejected query string may carry a token; the error must not repeat it.
+	t.Run("netbox url query", func(t *testing.T) {
+		env := with(minimalEnv(), "BOOTPILOT_INVENTORY", "netbox", "BOOTPILOT_NETBOX_TOKEN", "t",
+			"BOOTPILOT_NETBOX_URL", "http://netbox:8080/?token="+secret)
+		if _, err := Load(getenvOf(env)); err == nil || strings.Contains(err.Error(), secret) {
+			t.Errorf("err = %v", err)
+		}
+	})
 	semaphore := with(minimalEnv(), "BOOTPILOT_REPORTERS", "semaphore",
 		"BOOTPILOT_SEMAPHORE_URL", "http://192.0.2.20:3000", "BOOTPILOT_SEMAPHORE_TOKEN", "t")
+	t.Run("semaphore url query", func(t *testing.T) {
+		env := with(semaphore, "BOOTPILOT_SEMAPHORE_URL", "http://192.0.2.20:3000/?token="+secret)
+		if _, err := Load(getenvOf(env)); err == nil || strings.Contains(err.Error(), secret) {
+			t.Errorf("err = %v", err)
+		}
+	})
 	for _, name := range []string{"BOOTPILOT_SEMAPHORE_URL", "BOOTPILOT_SEMAPHORE_PROJECT_ID"} {
 		t.Run(name, func(t *testing.T) {
 			_, err := Load(getenvOf(with(semaphore, name, secret)))
@@ -268,6 +282,15 @@ func TestLoadRejectedValuesStayOutOfErrors(t *testing.T) {
 				t.Errorf("err = %v", err)
 			}
 		})
+	}
+}
+
+func TestLoadListenAccepted(t *testing.T) {
+	for _, addr := range []string{"[::1]:8080", ":8080", "192.0.2.10:0", "localhost:65535"} {
+		s, err := Load(getenvOf(with(minimalEnv(), "BOOTPILOT_LISTEN", addr)))
+		if err != nil || s.Listen != addr {
+			t.Errorf("%q: Listen = %q, err = %v", addr, s.Listen, err)
+		}
 	}
 }
 

@@ -32,9 +32,11 @@ const (
 	ReporterSemaphore = "semaphore"
 )
 
-// LocalBootRules overrides the local boot variant per manufacturer.
-// In BOOTPILOT_LOCAL_BOOT_RULES a manufacturer name cannot contain a comma or "=": a comma ends the entry. Keys are lower case and
+// LocalBootRules overrides the local boot variant per manufacturer. Keys are lower case and
 // trimmed; look values up with For.
+//
+// In BOOTPILOT_LOCAL_BOOT_RULES entries are separated by commas, so a manufacturer name cannot
+// contain a comma. The last "=" of an entry separates the name from the value.
 type LocalBootRules map[string]core.LocalBoot
 
 // For returns the rule for manufacturer, matched without regard to case and surrounding
