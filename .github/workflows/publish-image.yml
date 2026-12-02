@@ -62,7 +62,7 @@ jobs:
         run: |
           {
             echo 'list<<TAGS'
-            for img in ghcr.io/strausmann/bootpilot strausmann/bootpilot; do
+            for img in ghcr.io/strausmann/bootpilot bstrausmann/bootpilot; do
               echo "$img:$V"
               case "$V" in
                 *-*) ;;

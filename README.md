@@ -45,6 +45,8 @@ The image is distroless, runs as a non-root user and has a built-in health check
 docker run --rm ghcr.io/strausmann/bootpilot:<version> version
 ```
 
+The same image is published to Docker Hub as `bstrausmann/bootpilot`.
+
 | Subcommand | Purpose |
 |---|---|
 | `serve` | run the HTTP server (not implemented yet) |
