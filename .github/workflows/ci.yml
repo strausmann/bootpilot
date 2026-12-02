@@ -64,7 +64,9 @@ jobs:
             internal/inventory/static:75 \
             internal/boottarget/ipxe:75 \
             internal/installer/ubuntuautoinstall:85 \
-            internal/reporter/logreporter:75
+            internal/reporter/logreporter:75 \
+            internal/keyedmutex:85 \
+            internal/broker:85
       - name: Core imports no provider implementation (ADR-0001)
         run: ./scripts/check-core-imports.sh
 
