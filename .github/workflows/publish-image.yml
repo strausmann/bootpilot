@@ -39,18 +39,6 @@ jobs:
         with:
           ref: v${{ inputs.version }}
           persist-credentials: false
-      # Docker Hub credentials live in Infisical; only the machine identity that reads them is a
-      # repository secret.
-      - name: Docker Hub credentials from Infisical
-        uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
-        with:
-          method: universal
-          client-id: ${{ secrets.INFISICAL_CLIENT_ID }}
-          client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
-          project-slug: bootpilot-ci
-          env-slug: prod
-          secret-path: /
-          domain: https://secretsmanager.strausmann.cloud
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
       - name: Log in to GHCR
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
@@ -61,8 +49,8 @@ jobs:
       - name: Log in to Docker Hub
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
-          username: ${{ env.DOCKERHUB_USERNAME }}
-          password: ${{ env.DOCKERHUB_TOKEN }}
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
       # A release called from release.yml (floating: true) gets the cascade X.Y.Z, X.Y, X, latest. A
       # release candidate (X.Y.Z-rc.N) and a manual backfill get their own tag only, so `latest` and
       # the minor/major tags never point at a candidate or move back to an older version.
@@ -74,7 +62,7 @@ jobs:
         run: |
           {
             echo 'list<<TAGS'
-            for img in ghcr.io/strausmann/bootpilot strausmann/bootpilot; do
+            for img in ghcr.io/strausmann/bootpilot bstrausmann/bootpilot; do
               echo "$img:$V"
               case "$V" in
                 *-*) ;;
