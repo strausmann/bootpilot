@@ -181,8 +181,12 @@ func TestRenderRestrictedHasNoInstall(t *testing.T) {
 }
 
 func TestRenderRejectsInjection(t *testing.T) {
-	for _, evil := range []string{evilLine, "${foo}", "a$b{c}d", andLine, orLine, "x; chain http://198.51.100.9/x"} {
-		t.Run("title", func(t *testing.T) {
+	payloads := map[string]string{
+		"newline_chain": evilLine, "variable": "${foo}", "dollar_and_braces": "a$b{c}d",
+		"and_operator": andLine, "or_operator": orLine, "semicolon": "x; chain http://198.51.100.9/x",
+	}
+	for name, evil := range payloads {
+		t.Run("title/"+name, func(t *testing.T) {
 			s := baseScript()
 			s.OfferInstall = true
 			s.Title = evil
@@ -190,17 +194,17 @@ func TestRenderRejectsInjection(t *testing.T) {
 			s.Menu = core.MenuRestricted
 			assertSafe(t, render(t, s))
 		})
-		t.Run("notice", func(t *testing.T) {
+		t.Run("notice/"+name, func(t *testing.T) {
 			spec := baseSpec()
 			spec.Notice = []string{evil, "fine"}
 			assertSafe(t, renderInstall(t, spec, baseScript()))
 		})
-		t.Run("title_in_fallback", func(t *testing.T) {
+		t.Run("fallback_title/"+name, func(t *testing.T) {
 			fb := baseScript()
 			fb.Title = evil
 			assertSafe(t, renderInstall(t, baseSpec(), fb))
 		})
-		t.Run("cmdline", func(t *testing.T) {
+		t.Run("cmdline/"+name, func(t *testing.T) {
 			spec := baseSpec()
 			spec.Cmdline = "autoinstall " + evil
 			var b bytes.Buffer
@@ -312,9 +316,9 @@ func TestURLPipesAreEscaped(t *testing.T) {
 // iPXE parses a leading - on an echo line as an option and aborts the script on an unknown one.
 func TestNoticeNeverStartsWithADash(t *testing.T) {
 	spec := baseSpec()
-	spec.Notice = []string{"--- Installing ---", "-n x", "  - y", "-", "fine - dash"}
+	spec.Notice = []string{"--- Installing ---", "-x", "--help", "-n x", "  - y", "-", "fine - dash"}
 	for _, l := range lines(renderInstall(t, spec, baseScript())) {
-		if strings.HasPrefix(l, "echo -") {
+		if strings.HasPrefix(l, "echo -") || strings.HasPrefix(l, "echo  ") {
 			t.Errorf("echo line starts with an option: %q", l)
 		}
 	}
@@ -387,6 +391,24 @@ func TestRenderInstallFallbackNeverLoopsIntoInstall(t *testing.T) {
 	if !strings.Contains(tail, "--default local ") || strings.Contains(tail, "--default install") {
 		t.Errorf("fallback menu may default to install again (loop):\n%s", tail)
 	}
+}
+
+// Nothing between :fail and the menu may end the script when it fails: only echo lines.
+func TestFailPathHasOnlyEchoBeforeMenu(t *testing.T) {
+	out := renderInstall(t, baseSpec(), baseScript())
+	_, tail, ok := strings.Cut(out, "\n:fail\n")
+	if !ok {
+		t.Fatal("no :fail branch")
+	}
+	for _, l := range lines(tail) {
+		if strings.HasPrefix(l, "menu ") {
+			return
+		}
+		if !strings.HasPrefix(l, "echo ") {
+			t.Errorf("unguarded command before the fallback menu: %q", l)
+		}
+	}
+	t.Error("fallback menu not found after :fail")
 }
 
 func TestRenderInstallFallbackRestricted(t *testing.T) {

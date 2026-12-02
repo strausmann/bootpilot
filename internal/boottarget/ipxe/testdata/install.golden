@@ -7,7 +7,6 @@ shim http://192.0.2.20:8082/ubuntu/bootx64.efi || goto fail
 boot || goto fail
 :fail
 echo The installation could not start, back to the menu
-sleep 5
 echo Bootpilot - node-test-01
 menu Bootpilot - node-test-01
 item --key l local Boot from local disk

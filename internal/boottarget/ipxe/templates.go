@@ -58,7 +58,6 @@ shim {{.Shim}} || goto fail
 boot || goto fail
 :fail
 echo The installation could not start, back to the menu
-sleep 5
 `
 
 var (
