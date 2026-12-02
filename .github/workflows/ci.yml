@@ -1,0 +1,99 @@
+name: ci
+
+on:
+  push:
+    branches: [main, next]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9
+        with:
+          version: v2.15.0
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+      - name: Format (simplify mode, the same switch as the linter)
+        run: |
+          unformatted=$(gofmt -s -l .)
+          if [ -n "$unformatted" ]; then
+            echo "gofmt -s would change:" >&2
+            echo "$unformatted" >&2
+            exit 1
+          fi
+      - name: Build
+        env:
+          CGO_ENABLED: "0"
+        run: go build ./...
+      - name: Vet
+        env:
+          CGO_ENABLED: "0"
+        run: go vet ./...
+      # The race detector needs cgo; only this step turns it on, the shipped binary stays pure Go.
+      - name: Test (race and coverage)
+        env:
+          CGO_ENABLED: "1"
+        run: go test ./... -race -coverprofile=cover.out
+      # Thresholds are a floor measured when the package was introduced, not a target. Every task
+      # that adds a package adds its threshold here. The list is the one in CONTRIBUTING.md.
+      - name: Coverage gate
+        run: |
+          ./scripts/coverage-gate-strict.sh cover.out \
+            cmd/bootpilot:60
+      - name: Core imports no provider implementation (ADR-0001)
+        run: ./scripts/check-core-imports.sh
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - name: Build for the runner and run it
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          load: true
+          tags: bootpilot:ci
+          build-args: |
+            VERSION=0.0.0-ci
+            REVISION=${{ github.sha }}
+            CREATED=1970-01-01T00:00:00Z
+      - name: The image starts and carries its build information
+        run: |
+          docker run --rm bootpilot:ci version | head -1 | grep -qx "bootpilot 0.0.0-ci ${GITHUB_SHA}"
+          test "$(docker image inspect bootpilot:ci --format '{{.Config.User}}')" = "65532"
+          docker image inspect bootpilot:ci --format '{{json .Config.Healthcheck.Test}}' | grep -q healthcheck
+          docker image inspect bootpilot:ci --format '{{index .Config.Labels "org.opencontainers.image.licenses"}}' | grep -qx 'AGPL-3.0-or-later'
+      # The final stage runs no command, so the arm64 image is built by cross-compiling, without
+      # emulation. Nothing is pushed; the binary inside is inspected instead of trusting the label.
+      - name: Build arm64 and check the binary architecture
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          platforms: linux/arm64
+          load: true
+          tags: bootpilot:ci-arm64
+      - run: |
+          id=$(docker create --platform linux/arm64 bootpilot:ci-arm64)
+          docker cp "$id:/bootpilot" /tmp/bootpilot-arm64
+          docker rm "$id" >/dev/null
+          file /tmp/bootpilot-arm64
+          file /tmp/bootpilot-arm64 | grep -q 'ARM aarch64'

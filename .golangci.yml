@@ -1,0 +1,34 @@
+version: "2"
+
+# golangci-lint default ("standard") linter set: errcheck, govet, ineffassign, staticcheck, unused.
+# New findings are fixed or excluded with a reason, never silenced wholesale.
+linters:
+  default: standard
+  settings:
+    errcheck:
+      # Deferred Close/Remove on read paths: a failure after the data was read does not change the
+      # result (the exclusion list recommended by errcheck's own documentation).
+      exclude-functions:
+        - (io.Closer).Close
+        - (net/http.Response).Body.Close
+        - (*os.File).Close
+        - os.Remove
+        # Output to the command's own stdout/stderr: there is nowhere to report a failed write.
+        - fmt.Fprint
+        - fmt.Fprintf
+        - fmt.Fprintln
+  exclusions:
+    rules:
+      # Test fixtures and mock servers: unchecked errors there are boilerplate, not risk.
+      - path: _test\.go
+        linters:
+          - errcheck
+      # QF10xx are staticcheck quick-fix style suggestions, not bugs.
+      - linters:
+          - staticcheck
+        text: "^QF10"
+
+formatters:
+  enable:
+    - gofmt
+    - goimports

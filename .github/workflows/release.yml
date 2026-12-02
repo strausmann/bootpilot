@@ -1,0 +1,66 @@
+name: release
+
+# Manual only. Never on push (a release must come after CI and review, not instead of them).
+# Release candidates (0.1.0-rc.N) are cut from `next`, releases from `main`:
+#   gh workflow run release.yml --ref next
+# There is deliberately no schedule: it would run on `main` and could release before the
+# acceptance and security review of the milestone are done.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+jobs:
+  release:
+    # Only the two release branches may release.
+    if: github.ref_name == 'main' || github.ref_name == 'next'
+    runs-on: ubuntu-latest
+    env:
+      HUSKY: "0"
+    outputs:
+      version: ${{ steps.semrel.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          # No credentials are left in the checkout, and the deploy key is not available here:
+          # the install below must not see it.
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "22"
+      # --ignore-scripts: dependency install scripts never run, in the release job least of all.
+      - run: npm ci --ignore-scripts
+      # semantic-release pushes the changelog commit and the tag over SSH (repositoryUrl in
+      # .releaserc.json is an SSH URL). The deploy key is a bypass actor of the branch rulesets;
+      # on a personal repository the Actions bot cannot be one. The key exists only in this step,
+      # in a temporary file that is removed on exit; host keys come from GitHub's API.
+      - id: semrel
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SSH_DEPLOY_KEY: ${{ secrets.SSH_DEPLOY_KEY }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          umask 077
+          keydir=$(mktemp -d)
+          trap 'rm -rf "$keydir"' EXIT
+          printf '%s\n' "$SSH_DEPLOY_KEY" > "$keydir/key"
+          gh api meta --jq '.ssh_keys[] | "github.com " + .' > "$keydir/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $keydir/key -o IdentitiesOnly=yes -o UserKnownHostsFile=$keydir/known_hosts -o StrictHostKeyChecking=yes"
+          npx semantic-release
+          echo "version=$(git tag --points-at HEAD | grep '^v' | sed 's/^v//' | head -1)" >> "$GITHUB_OUTPUT"
+
+  image:
+    needs: release
+    if: needs.release.outputs.version != ''
+    uses: ./.github/workflows/publish-image.yml
+    with:
+      version: ${{ needs.release.outputs.version }}
+      floating: true
+    secrets: inherit
+    permissions:
+      contents: read
+      packages: write
