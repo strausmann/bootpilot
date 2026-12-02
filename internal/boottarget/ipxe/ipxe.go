@@ -179,7 +179,8 @@ type installData struct {
 func (*Target) RenderInstall(w io.Writer, s provider.InstallSpec, fallback provider.BootScript) error {
 	var d installData
 	for _, n := range s.Notice {
-		d.Notice = append(d.Notice, clean(n, noticeAllowed))
+		// A leading - would be read by echo as an option, and an unknown option aborts the script.
+		d.Notice = append(d.Notice, strings.TrimLeft(clean(n, noticeAllowed), "- "))
 	}
 	for _, f := range []struct {
 		raw string

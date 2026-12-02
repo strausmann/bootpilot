@@ -38,6 +38,7 @@ goto ${bp_target}
 prompt --key y --timeout 20000 Press y within 20 seconds to confirm the installation || goto local
 {{- end}}
 chain {{.InstallURL}} || goto local
+goto local
 {{- end}}
 :shell
 shell

@@ -309,6 +309,37 @@ func TestURLPipesAreEscaped(t *testing.T) {
 	}
 }
 
+// iPXE parses a leading - on an echo line as an option and aborts the script on an unknown one.
+func TestNoticeNeverStartsWithADash(t *testing.T) {
+	spec := baseSpec()
+	spec.Notice = []string{"--- Installing ---", "-n x", "  - y", "-", "fine - dash"}
+	for _, l := range lines(renderInstall(t, spec, baseScript())) {
+		if strings.HasPrefix(l, "echo -") {
+			t.Errorf("echo line starts with an option: %q", l)
+		}
+	}
+	if out := renderInstall(t, spec, baseScript()); !strings.Contains(out, "echo fine - dash\n") {
+		t.Errorf("inner dash lost:\n%s", out)
+	}
+}
+
+// A chained install script that returns successfully must not fall into the next label.
+func TestInstallChainReturnGoesToLocal(t *testing.T) {
+	for _, edit := range []func(*provider.BootScript){
+		func(s *provider.BootScript) { s.OfferInstall = true },
+		func(s *provider.BootScript) { s.OfferInstall, s.ConfirmInstall = true, true },
+	} {
+		s := baseScript()
+		edit(&s)
+		l := lines(render(t, s))
+		for i, line := range l {
+			if strings.HasPrefix(line, "chain ") && l[i+1] != "goto local" {
+				t.Errorf("line after chain is %q, want goto local", l[i+1])
+			}
+		}
+	}
+}
+
 func TestRenderInstallGolden(t *testing.T) {
 	fb := baseScript()
 	fb.OfferInstall = true

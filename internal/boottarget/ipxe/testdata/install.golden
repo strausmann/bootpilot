@@ -17,6 +17,7 @@ choose --timeout 30000 --default local bp_target || goto local
 goto ${bp_target}
 :install
 chain http://192.0.2.10:8081/v1/install?mac=02%3A00%3A00%3A00%3A00%3A01 || goto local
+goto local
 :shell
 shell
 goto local

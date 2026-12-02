@@ -10,6 +10,7 @@ goto ${bp_target}
 :install
 prompt --key y --timeout 20000 Press y within 20 seconds to confirm the installation || goto local
 chain http://192.0.2.10:8081/v1/install?mac=02%3A00%3A00%3A00%3A00%3A01 || goto local
+goto local
 :shell
 shell
 goto local
