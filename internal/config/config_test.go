@@ -231,6 +231,37 @@ func TestLoadErrorsDoNotLeakValues(t *testing.T) {
 	}
 }
 
+// Every variable that is validated must keep its rejected value out of the error: a value that
+// fails validation may be a secret that was put in the wrong variable.
+func TestLoadRejectedValuesStayOutOfErrors(t *testing.T) {
+	const secret = "marker-for-rejected-value"
+	for _, name := range []string{
+		"BOOTPILOT_PUBLIC_URL", "BOOTPILOT_ASSETS_URL", "BOOTPILOT_INVENTORY", "BOOTPILOT_NETBOX_TIMEOUT",
+		"BOOTPILOT_MENU_TIMEOUT", "BOOTPILOT_LOCAL_BOOT", "BOOTPILOT_LOCAL_BOOT_RULES", "BOOTPILOT_INSTALLERS",
+		"BOOTPILOT_REPORTERS", "BOOTPILOT_INSTALL_SSH_KEYS", "BOOTPILOT_CALLBACK_KEY",
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := Load(getenvOf(with(minimalEnv(), name, secret)))
+			if err == nil {
+				t.Fatal("want error")
+			}
+			if strings.Contains(err.Error(), secret) {
+				t.Errorf("error leaks the rejected value: %v", err)
+			}
+		})
+	}
+	semaphore := with(minimalEnv(), "BOOTPILOT_REPORTERS", "semaphore",
+		"BOOTPILOT_SEMAPHORE_URL", "http://192.0.2.20:3000", "BOOTPILOT_SEMAPHORE_TOKEN", "t")
+	for _, name := range []string{"BOOTPILOT_SEMAPHORE_URL", "BOOTPILOT_SEMAPHORE_PROJECT_ID"} {
+		t.Run(name, func(t *testing.T) {
+			_, err := Load(getenvOf(with(semaphore, name, secret)))
+			if err == nil || strings.Contains(err.Error(), secret) {
+				t.Errorf("err = %v", err)
+			}
+		})
+	}
+}
+
 func TestLocalBootRulesFor(t *testing.T) {
 	rules := LocalBootRules{"dell inc.": core.LocalExit0}
 	tests := []struct {

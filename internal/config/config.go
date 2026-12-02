@@ -208,7 +208,7 @@ func (l *loader) oneOf(name string, parts []string, allowed ...string) {
 			}
 		}
 		if !ok {
-			l.fail(name, "unknown entry %q (allowed: %s)", p, strings.Join(allowed, ", "))
+			l.fail(name, "unknown entry (allowed: %s)", strings.Join(allowed, ", "))
 			return
 		}
 	}
