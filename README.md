@@ -1,0 +1,85 @@
+# Bootpilot
+
+[![ci](https://github.com/strausmann/bootpilot/actions/workflows/ci.yml/badge.svg)](https://github.com/strausmann/bootpilot/actions/workflows/ci.yml)
+[![Go Report Card](https://goreportcard.com/badge/github.com/strausmann/bootpilot)](https://goreportcard.com/report/github.com/strausmann/bootpilot)
+[![Go version](https://img.shields.io/github/go-mod/go-version/strausmann/bootpilot)](go.mod)
+[![License: AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue)](LICENSE)
+
+Bootpilot is a small broker for network booting. A machine that boots over the network asks it
+what to do; Bootpilot asks an inventory (NetBox) and answers with the matching
+[iPXE](https://ipxe.org) script: boot from the local disk, start a live system, or install.
+
+> **Status: pre-release.** The repository skeleton, the build and the quality gates are in place.
+> The broker itself (`serve`, the inventory and boot-target providers) arrives in the 0.1.0 release
+> candidates. Until then `bootpilot serve` and `bootpilot netbox-setup` exit with "not implemented".
+
+## How it fits together
+
+```
+ machine (UEFI)                        DHCP server           Bootpilot            inventory
+      |   DHCP: "boot file + server"       |                     |                    |
+      |<-----------------------------------|                     |                    |
+      |   TFTP: iPXE boot loader           |                     |                    |
+      |   iPXE: chain http://bootpilot/v1/boot?mac=...           |                    |
+      |--------------------------------------------------------->|  who is this?      |
+      |                                                          |------------------->|
+      |   iPXE script: menu, timer, default target               |<-------------------|
+      |<---------------------------------------------------------|
+```
+
+- The decision (known device? marked for installation? unknown?) is a pure function in
+  `internal/core`. It does no I/O.
+- Everything that touches the outside world is a **provider** behind an interface: the inventory
+  (NetBox, or a static file for tests), the boot target (iPXE), the installer and the reporter.
+  Which providers are active is configuration. See
+  [ADR-0001](docs/adr/0001-provider-architecture.md).
+- A machine must never get stuck in iPXE. The HTTP endpoints always answer with a valid script; on
+  any error, lock or inventory outage the answer is the restricted menu whose default is the local
+  disk.
+
+## Running it
+
+The image is distroless, runs as a non-root user and has a built-in health check.
+
+```bash
+docker run --rm ghcr.io/strausmann/bootpilot:<version> version
+```
+
+| Subcommand | Purpose |
+|---|---|
+| `serve` | run the HTTP server (not implemented yet) |
+| `healthcheck` | probe `http://127.0.0.1:<port>/healthz`, exit 0 on HTTP 200; the container health check calls it |
+| `netbox-setup` | create the NetBox custom fields Bootpilot needs, dry run by default (not implemented yet) |
+| `version` | print version, commit and build date |
+
+Configuration is read from environment variables with the prefix `BOOTPILOT_` only.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `BOOTPILOT_LISTEN` | `:8080` | listen address of the server; `healthcheck` uses its port |
+
+## Development
+
+```bash
+npm install                                    # installs the commit-message hook
+gofmt -s -l .                                  # must print nothing
+go vet ./...
+go test ./... -race -coverprofile=cover.out
+./scripts/coverage-gate-strict.sh cover.out cmd/bootpilot:60
+./scripts/check-core-imports.sh
+golangci-lint run ./...
+docker build -t bootpilot:local .
+```
+
+Pull requests target the `next` branch. Read [CONTRIBUTING.md](CONTRIBUTING.md) first; every
+contributor accepts the [CLA](CLA.md).
+
+## Security
+
+Please report vulnerabilities privately, see [SECURITY.md](SECURITY.md).
+
+## License
+
+Bootpilot is free software under the
+[GNU Affero General Public License v3.0 or later](LICENSE). If you run a modified version as a
+network service, the AGPL requires you to offer its source to the users of that service.
