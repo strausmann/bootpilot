@@ -90,6 +90,9 @@ func check(m core.Machine, token string, env provider.InstallEnv) (checked, erro
 	if m.Platform == nil {
 		return c, invalid("machine has no platform")
 	}
+	if m.Ref.Kind != core.KindDevice && m.Ref.Kind != core.KindVM {
+		return c, invalid("machine kind is unknown")
+	}
 	if !core.ValidHostname(m.Name) {
 		return c, invalid("machine name is not a valid host name")
 	}
@@ -130,7 +133,7 @@ func (*Installer) Prepare(_ context.Context, m core.Machine, token string, env p
 	}
 	base := c.assets + "/" + c.dir
 	return provider.InstallSpec{
-		Notice:    []string{fmt.Sprintf("Ubuntu autoinstall for %s (%s).", c.hostname, c.platform)},
+		Notice:    []string{fmt.Sprintf("Ubuntu autoinstall for %s - %s.", c.hostname, c.platform)},
 		KernelURL: base + "/vmlinuz",
 		InitrdURL: base + "/initrd",
 		ShimURL:   base + "/bootx64.efi",

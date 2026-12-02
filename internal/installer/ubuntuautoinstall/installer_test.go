@@ -140,8 +140,8 @@ func TestPrepareGolden(t *testing.T) {
 		wantISO      string
 		wantNoticeIn string
 	}{
-		{"ubuntu 26.04", machine2604(), "ubuntu/2604", "ubuntu-26.04.1-live-server-amd64.iso", "Ubuntu autoinstall for node-test-01 (Ubuntu)."},
-		{"ubuntu 24.04", testMachine("ubuntu/2404", "ubuntu-24.04.3-live-server-amd64.iso"), "ubuntu/2404", "ubuntu-24.04.3-live-server-amd64.iso", "Ubuntu autoinstall for node-test-01 (Ubuntu)."},
+		{"ubuntu 26.04", machine2604(), "ubuntu/2604", "ubuntu-26.04.1-live-server-amd64.iso", "Ubuntu autoinstall for node-test-01 - Ubuntu."},
+		{"ubuntu 24.04", testMachine("ubuntu/2404", "ubuntu-24.04.3-live-server-amd64.iso"), "ubuntu/2404", "ubuntu-24.04.3-live-server-amd64.iso", "Ubuntu autoinstall for node-test-01 - Ubuntu."},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			spec, err := newTest(t).Prepare(context.Background(), tt.m, testToken, testEnv(t))
@@ -225,6 +225,7 @@ func TestPrepareRejects(t *testing.T) {
 		m.Platform = &p
 		return m
 	}
+	withKind := func(k core.Kind) core.Machine { m := good; m.Ref.Kind = k; return m }
 	withName := func(n string) core.Machine { m := good; m.Name = n; return m }
 	noPlatform := good
 	noPlatform.Platform = nil
@@ -236,6 +237,8 @@ func TestPrepareRejects(t *testing.T) {
 		tok  string
 	}{
 		{name: "platform missing", m: noPlatform},
+		{name: "kind empty", m: withKind("")},
+		{name: "kind unknown", m: withKind("container")},
 		{name: "iso empty", m: withPlatform(func(p *core.PlatformInfo) { p.ISOName = "" })},
 		{name: "iso with space", m: withPlatform(func(p *core.PlatformInfo) { p.ISOName = "a b.iso" })},
 		{name: "iso with dotdot", m: withPlatform(func(p *core.PlatformInfo) { p.ISOName = "a..iso" })},

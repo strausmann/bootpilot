@@ -69,30 +69,24 @@ func TestSeedFinishReportsTruth(t *testing.T) {
 }
 
 func TestSeedVirtualMachineSkipsBootOrderFix(t *testing.T) {
-	for _, kind := range []core.Kind{core.KindVM, ""} {
-		t.Run("kind "+string(kind), func(t *testing.T) {
-			m := machine2604()
-			m.Ref.Kind = kind
-			got, err := seed(t, newTest(t), m, "user-data")
-			if err != nil {
-				t.Fatal(err)
-			}
-			s := string(got)
-			if kind == core.KindVM {
-				golden(t, "user-data-vm", got)
-			}
-			for _, bad := range []string{"pxe-first", "curtin in-target", "efibootmgr"} {
-				if strings.Contains(s, bad) {
-					t.Errorf("user-data for a non-device contains %q", bad)
-				}
-			}
-			if !strings.Contains(s, "result=success") {
-				t.Error("no success report for a machine without the BootOrder fix")
-			}
-			if !strings.Contains(s, "late-commands:\n    - \"") {
-				t.Error("late-commands is not a single plain command")
-			}
-		})
+	m := machine2604()
+	m.Ref.Kind = core.KindVM
+	got, err := seed(t, newTest(t), m, "user-data")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(got)
+	golden(t, "user-data-vm", got)
+	for _, bad := range []string{"pxe-first", "curtin in-target", "efibootmgr"} {
+		if strings.Contains(s, bad) {
+			t.Errorf("user-data for a VM contains %q", bad)
+		}
+	}
+	if !strings.Contains(s, "result=success") {
+		t.Error("no success report for a machine without the BootOrder fix")
+	}
+	if !strings.Contains(s, "late-commands:\n    - \"") {
+		t.Error("late-commands is not a single plain command")
 	}
 }
 

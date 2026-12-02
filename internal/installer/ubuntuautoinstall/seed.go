@@ -64,19 +64,21 @@ func reportCmd(c checked, event string) string {
 }
 
 // finishCmd installs the script in the target and runs it there (efibootmgr exists only in the
-// target system). subiquity reports success even when a late command fails, so Bootpilot is
-// told the truth explicitly: success only when the script put the network card first.
+// target system). Late commands run with check: a failing command aborts the installation and
+// triggers error-commands. Wrapped in if/then/else, a non-zero exit of pxe-first.sh no longer
+// aborts anything; the explicit branches make it produce a "failure" report instead, and only a
+// script that put the network card first produces "success".
 func finishCmd(c checked) string {
 	return "if curtin in-target -- sh /root/pxe-first.sh; then " + reportCmd(c, provider.EventSuccess) +
 		"; else " + reportCmd(c, provider.EventFailure) + "; fi"
 }
 
 // lateBlock returns the late-commands list items. The BootOrder fix is calibrated on Dell
-// firmware; it runs only for physical devices. Virtual machines (and machines of unknown kind)
-// have other boot entries, so the script would fail there and turn a good installation into a
-// reported failure. They report success directly.
+// firmware, so it runs for physical devices only. Virtual machines have other boot entries and
+// would report a good installation as failed; they report success directly. Any other kind is
+// rejected by check, so the choice here is between exactly these two.
 func lateBlock(m core.Machine, c checked) string {
-	if m.Ref.Kind != core.KindDevice {
+	if m.Ref.Kind == core.KindVM {
 		return "    - " + quote(reportCmd(c, provider.EventSuccess))
 	}
 	script := indent("cat > /target/root/pxe-first.sh <<'SH'\n"+strings.TrimSuffix(pxeFirstScript, "\n")+"\nSH", 6)
