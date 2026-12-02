@@ -1,0 +1,38 @@
+#cloud-config
+autoinstall:
+  version: 1
+  locale: de_DE.UTF-8
+  keyboard:
+    layout: de
+  timezone: Europe/Berlin
+  early-commands:
+    - "( curl -fsS --retry 5 --retry-all-errors -X POST --max-time 10 -d 'mac=02:00:00:00:00:01' -d 'token=EXAMPLETOKENEXAMPLETOKEN' -d 'result=started' 'http://192.0.2.10:8081/v1/report' || { n=0; while [ \"$n\" -lt 5 ]; do wget -q -O /dev/null -T 10 --post-data 'mac=02:00:00:00:00:01&token=EXAMPLETOKENEXAMPLETOKEN&result=started' 'http://192.0.2.10:8081/v1/report' && break; n=$((n+1)); sleep 2; done; } ) >/dev/null 2>&1 || true"
+  storage:
+    layout:
+      name: lvm
+      sizing-policy: all
+  network:
+    version: 2
+    ethernets:
+      id0:
+        match:
+          name: "e*"
+        dhcp4: true
+  ssh:
+    install-server: true
+    allow-pw: false
+  late-commands:
+    - "( curl -fsS --retry 5 --retry-all-errors -X POST --max-time 10 -d 'mac=02:00:00:00:00:01' -d 'token=EXAMPLETOKENEXAMPLETOKEN' -d 'result=success' 'http://192.0.2.10:8081/v1/report' || { n=0; while [ \"$n\" -lt 5 ]; do wget -q -O /dev/null -T 10 --post-data 'mac=02:00:00:00:00:01&token=EXAMPLETOKENEXAMPLETOKEN&result=success' 'http://192.0.2.10:8081/v1/report' && break; n=$((n+1)); sleep 2; done; } ) >/dev/null 2>&1 || true"
+  error-commands:
+    - "( curl -fsS --retry 5 --retry-all-errors -X POST --max-time 10 -d 'mac=02:00:00:00:00:01' -d 'token=EXAMPLETOKENEXAMPLETOKEN' -d 'result=failure' 'http://192.0.2.10:8081/v1/report' || { n=0; while [ \"$n\" -lt 5 ]; do wget -q -O /dev/null -T 10 --post-data 'mac=02:00:00:00:00:01&token=EXAMPLETOKENEXAMPLETOKEN&result=failure' 'http://192.0.2.10:8081/v1/report' && break; n=$((n+1)); sleep 2; done; } ) >/dev/null 2>&1 || true"
+  user-data:
+    hostname: "node-test-01"
+    fqdn: "node-test-01"
+    disable_root: false
+    ssh_pwauth: false
+    users:
+      - name: root
+        lock_passwd: true
+        ssh_authorized_keys:
+          - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEXAMPLEEXAMPLEEXAMPLEEXAMPLEEXAMPLE0001 test-key-one"
+          - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEXAMPLEEXAMPLEEXAMPLEEXAMPLEEXAMPLE0002 test-key-two"
