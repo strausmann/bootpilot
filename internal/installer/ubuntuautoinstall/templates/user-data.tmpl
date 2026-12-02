@@ -1,0 +1,37 @@
+#cloud-config
+autoinstall:
+  version: 1
+  locale: de_DE.UTF-8
+  keyboard:
+    layout: de
+  timezone: Europe/Berlin
+  early-commands:
+    - {{.StartedJSON}}
+  storage:
+    layout:
+      name: lvm
+      sizing-policy: all
+  network:
+    version: 2
+    ethernets:
+      id0:
+        match:
+          name: "e*"
+        dhcp4: true
+  ssh:
+    install-server: true
+    allow-pw: false
+  late-commands:
+{{.LateBlock}}
+  error-commands:
+    - {{.FailureJSON}}
+  user-data:
+    hostname: {{.HostnameJSON}}
+    fqdn: {{.HostnameJSON}}
+    disable_root: false
+    ssh_pwauth: false
+    users:
+      - name: root
+        lock_passwd: true
+        ssh_authorized_keys:
+{{.KeysBlock}}

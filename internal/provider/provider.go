@@ -70,9 +70,11 @@ type BootTarget interface {
 	RenderInstall(w io.Writer, s InstallSpec, fallback BootScript) error
 }
 
-// InstallEnv carries the addresses an installer puts into what it hands out.
+// InstallEnv carries the addresses an installer puts into what it hands out, and the MAC of the
+// installing machine that the seed and report URLs are bound to (core.Machine does not carry it).
 type InstallEnv struct {
 	AssetsURL, SeedBase, ReportURL *url.URL
+	MAC                            net.HardwareAddr
 }
 
 // ErrUnknownSeedFile is returned by Installer.Seed for a file name the installer does not serve.

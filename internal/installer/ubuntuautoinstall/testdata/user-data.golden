@@ -1,0 +1,60 @@
+#cloud-config
+autoinstall:
+  version: 1
+  locale: de_DE.UTF-8
+  keyboard:
+    layout: de
+  timezone: Europe/Berlin
+  early-commands:
+    - "( curl -fsS --retry 5 --retry-all-errors -X POST --max-time 10 -d 'mac=02:00:00:00:00:01' -d 'token=EXAMPLETOKENEXAMPLETOKEN' -d 'result=started' 'http://192.0.2.10:8081/v1/report' || { n=0; while [ \"$n\" -lt 5 ]; do wget -q -O /dev/null -T 10 --post-data 'mac=02:00:00:00:00:01&token=EXAMPLETOKENEXAMPLETOKEN&result=started' 'http://192.0.2.10:8081/v1/report' && break; n=$((n+1)); sleep 2; done; } ) >/dev/null 2>&1 || true"
+  storage:
+    layout:
+      name: lvm
+      sizing-policy: all
+  network:
+    version: 2
+    ethernets:
+      id0:
+        match:
+          name: "e*"
+        dhcp4: true
+  ssh:
+    install-server: true
+    allow-pw: false
+  late-commands:
+    - |
+      cat > /target/root/pxe-first.sh <<'SH'
+      #!/bin/sh
+      # Put the IPv4 network boot entry first in the UEFI BootOrder, so the machine asks the PXE
+      # server again after a reboot. The installer places "ubuntu" first; without this the machine
+      # would never be offered a reinstall.
+      #
+      # Calibrated on Dell firmware ("Onboard NIC(IPV4)"). Not used for virtual machines or other
+      # firmware before the entry name has been measured for that device type.
+      #
+      # Exit status: 0 the NIC entry is now first; 1 no IPv4 network entry found; 2 efibootmgr could
+      # not change the order; 3 efibootmgr unusable (not an EFI boot); 4 the order did not take.
+      log="${PXE_FIRST_LOG:-/root/efibootmgr-after-reorder.txt}"
+      list=$(efibootmgr 2>/dev/null) || exit 3
+      n=$(printf '%s\n' "$list" | awk '/IPV4|IPv4/ {print substr($1,5,4); exit}')
+      [ -n "$n" ] || exit 1
+      rest=$(printf '%s\n' "$list" | sed -n 's/^BootOrder: //p' | tr ',' '\n' | grep -v "^$n\$" | paste -sd,)
+      efibootmgr -o "$n${rest:+,$rest}" >/dev/null 2>&1 || exit 2
+      first=$(efibootmgr | sed -n 's/^BootOrder: //p' | cut -d, -f1)
+      efibootmgr -v >"$log" 2>&1
+      [ "$first" = "$n" ] || exit 4
+      SH
+    - "if curtin in-target -- sh /root/pxe-first.sh; then ( curl -fsS --retry 5 --retry-all-errors -X POST --max-time 10 -d 'mac=02:00:00:00:00:01' -d 'token=EXAMPLETOKENEXAMPLETOKEN' -d 'result=success' 'http://192.0.2.10:8081/v1/report' || { n=0; while [ \"$n\" -lt 5 ]; do wget -q -O /dev/null -T 10 --post-data 'mac=02:00:00:00:00:01&token=EXAMPLETOKENEXAMPLETOKEN&result=success' 'http://192.0.2.10:8081/v1/report' && break; n=$((n+1)); sleep 2; done; } ) >/dev/null 2>&1 || true; else ( curl -fsS --retry 5 --retry-all-errors -X POST --max-time 10 -d 'mac=02:00:00:00:00:01' -d 'token=EXAMPLETOKENEXAMPLETOKEN' -d 'result=failure' 'http://192.0.2.10:8081/v1/report' || { n=0; while [ \"$n\" -lt 5 ]; do wget -q -O /dev/null -T 10 --post-data 'mac=02:00:00:00:00:01&token=EXAMPLETOKENEXAMPLETOKEN&result=failure' 'http://192.0.2.10:8081/v1/report' && break; n=$((n+1)); sleep 2; done; } ) >/dev/null 2>&1 || true; fi"
+  error-commands:
+    - "( curl -fsS --retry 5 --retry-all-errors -X POST --max-time 10 -d 'mac=02:00:00:00:00:01' -d 'token=EXAMPLETOKENEXAMPLETOKEN' -d 'result=failure' 'http://192.0.2.10:8081/v1/report' || { n=0; while [ \"$n\" -lt 5 ]; do wget -q -O /dev/null -T 10 --post-data 'mac=02:00:00:00:00:01&token=EXAMPLETOKENEXAMPLETOKEN&result=failure' 'http://192.0.2.10:8081/v1/report' && break; n=$((n+1)); sleep 2; done; } ) >/dev/null 2>&1 || true"
+  user-data:
+    hostname: "node-test-01"
+    fqdn: "node-test-01"
+    disable_root: false
+    ssh_pwauth: false
+    users:
+      - name: root
+        lock_passwd: true
+        ssh_authorized_keys:
+          - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEXAMPLEEXAMPLEEXAMPLEEXAMPLEEXAMPLE0001 test-key-one"
+          - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEXAMPLEEXAMPLEEXAMPLEEXAMPLEEXAMPLE0002 test-key-two"
