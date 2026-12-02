@@ -238,7 +238,8 @@ func assertSafe(t *testing.T, out string) {
 		if strings.Contains(l, "&&") {
 			t.Errorf("iPXE operator && in line: %q", l)
 		}
-		if strings.Contains(l, "||") && !(strings.HasSuffix(l, " || goto fail") || strings.HasSuffix(l, " || goto local")) ||
+		if strings.Contains(l, "||") && !(strings.HasSuffix(l, " || goto fail") || strings.HasSuffix(l, " || goto local") ||
+			l == "imgfree || echo Could not release the loaded images") ||
 			strings.Count(l, "||") > 1 {
 			t.Errorf("unexpected || in line: %q", l)
 		}
@@ -393,6 +394,17 @@ func TestRenderInstallFallbackNeverLoopsIntoInstall(t *testing.T) {
 	}
 }
 
+// A failed attempt must release the images it loaded, or a retry from the menu piles up copies.
+func TestFailPathReleasesImages(t *testing.T) {
+	out := renderInstall(t, baseSpec(), baseScript())
+	_, tail, _ := strings.Cut(out, "\n:fail\n")
+	menu := strings.Index(tail, "\nmenu ")
+	free := strings.Index(tail, "imgfree || echo ")
+	if free < 0 || free > menu {
+		t.Errorf("no guarded imgfree before the fallback menu:\n%s", tail)
+	}
+}
+
 // Nothing between :fail and the menu may end the script when it fails: only echo lines.
 func TestFailPathHasOnlyEchoBeforeMenu(t *testing.T) {
 	out := renderInstall(t, baseSpec(), baseScript())
@@ -404,7 +416,7 @@ func TestFailPathHasOnlyEchoBeforeMenu(t *testing.T) {
 		if strings.HasPrefix(l, "menu ") {
 			return
 		}
-		if !strings.HasPrefix(l, "echo ") {
+		if !strings.HasPrefix(l, "echo ") && !strings.HasPrefix(l, "imgfree || ") {
 			t.Errorf("unguarded command before the fallback menu: %q", l)
 		}
 	}

@@ -6,6 +6,7 @@ initrd http://192.0.2.20:8082/ubuntu/initrd || goto fail
 shim http://192.0.2.20:8082/ubuntu/bootx64.efi || goto fail
 boot || goto fail
 :fail
+imgfree || echo Could not release the loaded images
 echo The installation could not start, back to the menu
 echo Bootpilot - node-test-01
 menu Bootpilot - node-test-01

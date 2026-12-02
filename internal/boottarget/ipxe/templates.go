@@ -57,6 +57,7 @@ initrd {{.Initrd}} || goto fail
 shim {{.Shim}} || goto fail
 boot || goto fail
 :fail
+imgfree || echo Could not release the loaded images
 echo The installation could not start, back to the menu
 `
 
