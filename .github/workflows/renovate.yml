@@ -15,9 +15,9 @@ jobs:
   renovate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Renovate token from Infisical
-        uses: Infisical/secrets-action@v1.0.18
+        uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
         with:
           method: universal
           client-id: ${{ secrets.INFISICAL_CLIENT_ID }}
@@ -26,7 +26,7 @@ jobs:
           env-slug: prod
           secret-path: /
           domain: https://secretsmanager.strausmann.cloud
-      - uses: renovatebot/github-action@v48.0.1
+      - uses: renovatebot/github-action@6ade2f452bcca36cb9f578a9ca21cb1f16894fa5 # v48.0.1
         with:
           token: ${{ env.RENOVATE_TOKEN }}
           configurationFile: renovate.json

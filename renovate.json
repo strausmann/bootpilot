@@ -3,27 +3,11 @@
   "extends": [
     "config:recommended",
     ":semanticCommits",
-    ":enableVulnerabilityAlerts"
+    ":enableVulnerabilityAlerts",
+    "helpers:pinGitHubActionDigests"
   ],
   "baseBranchPatterns": ["next"],
   "minimumReleaseAge": "3 days",
-  "packageRules": [
-    {
-      "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
-      "automerge": true
-    },
-    {
-      "matchDepTypes": ["devDependencies"],
-      "automerge": true
-    },
-    {
-      "matchManagers": ["github-actions"],
-      "automerge": true
-    },
-    {
-      "matchUpdateTypes": ["major"],
-      "automerge": false
-    }
-  ],
-  "platformAutomerge": true
+  "automerge": false,
+  "platformAutomerge": false
 }
