@@ -1,0 +1,53 @@
+name: release
+
+# Manual only. Never on push (a release must come after CI and review, not instead of them).
+# Release candidates (0.1.0-rc.N) are cut from `next`, releases from `main`:
+#   gh workflow run release.yml --ref next
+# There is deliberately no schedule: it would run on `main` and could release before the
+# acceptance and security review of the milestone are done.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+jobs:
+  release:
+    # Only the two release branches may release.
+    if: github.ref_name == 'main' || github.ref_name == 'next'
+    runs-on: ubuntu-latest
+    env:
+      HUSKY: "0"
+    outputs:
+      version: ${{ steps.semrel.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          # semantic-release pushes the changelog commit and the tag over SSH (repositoryUrl in
+          # .releaserc.json is an SSH URL). The deploy key is a bypass actor of the branch rulesets;
+          # on a personal repository the Actions bot cannot be one.
+          ssh-key: ${{ secrets.SSH_DEPLOY_KEY }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - run: npm ci
+      - id: semrel
+        run: |
+          npx semantic-release
+          echo "version=$(git tag --points-at HEAD | grep '^v' | sed 's/^v//' | head -1)" >> "$GITHUB_OUTPUT"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  image:
+    needs: release
+    if: needs.release.outputs.version != ''
+    uses: ./.github/workflows/publish-image.yml
+    with:
+      version: ${{ needs.release.outputs.version }}
+    secrets: inherit
+    permissions:
+      contents: read
+      packages: write

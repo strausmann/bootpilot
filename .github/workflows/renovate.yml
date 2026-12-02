@@ -1,0 +1,34 @@
+name: renovate
+
+# Self-hosted Renovate. The token (a GitHub PAT) comes from Infisical so that the pull requests it
+# opens trigger CI; the default GITHUB_TOKEN cannot do that.
+# Manual until the Infisical machine identity is set as repository secret; add the schedule then:
+#   schedule:
+#     - cron: "0 4 * * *"
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  renovate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Renovate token from Infisical
+        uses: Infisical/secrets-action@v1.0.18
+        with:
+          method: universal
+          client-id: ${{ secrets.INFISICAL_CLIENT_ID }}
+          client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+          project-slug: bootpilot-ci
+          env-slug: prod
+          secret-path: /
+          domain: https://secretsmanager.strausmann.cloud
+      - uses: renovatebot/github-action@v48.0.1
+        with:
+          token: ${{ env.RENOVATE_TOKEN }}
+          configurationFile: renovate.json
+        env:
+          RENOVATE_REPOSITORIES: ${{ github.repository }}
