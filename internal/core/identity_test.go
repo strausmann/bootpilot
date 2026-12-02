@@ -50,6 +50,8 @@ func TestCleanLabel(t *testing.T) {
 		{"strips unicode", "Büro", "Bro"},
 		{"trims", "  x  ", "x"},
 		{"empty", "", ""},
+		{"leading spaces, then truncates", "  " + strings.Repeat("a", 64), strings.Repeat("a", 64)},
+		{"trailing space after cut", strings.Repeat("a", 63) + " b", strings.Repeat("a", 63)},
 		{"truncates", strings.Repeat("a", 70), strings.Repeat("a", 64)},
 	}
 	for _, tc := range tests {
@@ -164,6 +166,9 @@ func TestValidISOName(t *testing.T) {
 	}{
 		{"ubuntu-26.04-live-server-amd64.iso", true},
 		{"a_b.iso", true},
+		{".", false},
+		{"-x.iso", false},
+		{".hidden.iso", false},
 		{"a..iso", false},
 		{"..", false},
 		{"a b.iso", false},

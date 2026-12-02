@@ -52,7 +52,7 @@ func NormalizeMAC(s string) (net.HardwareAddr, error) {
 const maxLabelLen = 64
 
 // CleanLabel reduces a manufacturer or product string from the client to [A-Za-z0-9 ._()-],
-// trims surrounding spaces and keeps at most 64 characters.
+// trims surrounding spaces, keeps at most 64 characters and trims again.
 func CleanLabel(s string) string {
 	var b strings.Builder
 	for _, r := range s {
@@ -62,7 +62,7 @@ func CleanLabel(s string) string {
 			b.WriteRune(r)
 		}
 	}
-	out := b.String()
+	out := strings.TrimSpace(b.String())
 	if len(out) > maxLabelLen {
 		out = out[:maxLabelLen]
 	}
@@ -78,7 +78,7 @@ var (
 	hostnameRe = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
 	sshKeyRe   = regexp.MustCompile(`^ssh-(ed25519|rsa) [A-Za-z0-9+/=]+( [A-Za-z0-9._@:-]{0,64})?$`)
 	assetsRe   = regexp.MustCompile(`^[a-z0-9]+(/[a-z0-9-]+)*$`)
-	isoNameRe  = regexp.MustCompile(`^[A-Za-z0-9._-]{1,96}$`)
+	isoNameRe  = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$`)
 )
 
 // ValidHostname reports whether s is a safe host name for the answer file. The words that
@@ -102,8 +102,9 @@ func ValidAssetsDir(s string) bool {
 	return len(s) <= 64 && assetsRe.MatchString(s)
 }
 
-// ValidISOName reports whether s is a plain file name for an installer image. Names containing
-// ".." are refused although the character set would allow them.
+// ValidISOName reports whether s is a plain file name for an installer image: it starts with a
+// letter or digit (no dot files, no leading hyphen) and contains no "..". This is stricter than
+// the plan expression on purpose.
 func ValidISOName(s string) bool {
 	return isoNameRe.MatchString(s) && !strings.Contains(s, "..")
 }
