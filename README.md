@@ -58,11 +58,11 @@ Configuration is read from environment variables with the prefix `BOOTPILOT_` on
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `BOOTPILOT_LISTEN` | :8080 | listen address of the server; `healthcheck` uses its port |
+| `BOOTPILOT_LISTEN` | :8080 | listen address of the server as `host:port` with a numeric port; `healthcheck` uses its port |
 | `BOOTPILOT_PUBLIC_URL` | required | address machines use to reach Bootpilot (`http` or `https`, no user part) |
 | `BOOTPILOT_ASSETS_URL` | required | address of the installer assets server (`http` or `https`, no user part) |
 | `BOOTPILOT_INVENTORY` | required | `netbox` or `static` |
-| `BOOTPILOT_NETBOX_URL` |  | NetBox address, required with `netbox` |
+| `BOOTPILOT_NETBOX_URL` |  | NetBox address, required with `netbox` (no query string) |
 | `BOOTPILOT_NETBOX_TOKEN` |  | NetBox API token, required with `netbox` |
 | `BOOTPILOT_NETBOX_TIMEOUT` | `3s` | timeout of one NetBox request |
 | `BOOTPILOT_STATIC_FILE` |  | inventory file, required with `static` (see `examples/static-inventory.json`; changes stay in memory) |
@@ -71,11 +71,11 @@ Configuration is read from environment variables with the prefix `BOOTPILOT_` on
 | `BOOTPILOT_REINSTALL_DEADLINE` | `2h` | how long an installation may stay in progress |
 | `BOOTPILOT_SWEEP_INTERVAL` | `1m` | how often stale installations are looked for |
 | `BOOTPILOT_LOCAL_BOOT` | `exit1` | how a machine hands over to its disk: `exit0` or `exit1` |
-| `BOOTPILOT_LOCAL_BOOT_RULES` |  | per-manufacturer override, `Manufacturer=exit0,Other=exit1`, matched without regard to case |
+| `BOOTPILOT_LOCAL_BOOT_RULES` |  | per-manufacturer override, `Manufacturer=exit0,Other=exit1`, matched without regard to case; a manufacturer name cannot contain a comma or `=` (a comma ends the entry) |
 | `BOOTPILOT_INSTALLERS` | `ubuntu-autoinstall` | comma-separated installers |
 | `BOOTPILOT_REPORTERS` | `log` | comma-separated reporters: `log`, `semaphore` |
 | `BOOTPILOT_INSTALL_SSH_KEYS` |  | public keys for the installed system, separated by `\|` |
-| `BOOTPILOT_SEMAPHORE_URL` |  | Semaphore address, required with the `semaphore` reporter |
+| `BOOTPILOT_SEMAPHORE_URL` |  | Semaphore address, required with the `semaphore` reporter (no query string) |
 | `BOOTPILOT_SEMAPHORE_TOKEN` |  | Semaphore API token, required with the `semaphore` reporter |
 | `BOOTPILOT_SEMAPHORE_PROJECT_ID` |  | Semaphore project number, required with the `semaphore` reporter |
 

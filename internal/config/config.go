@@ -9,6 +9,7 @@ package config
 import (
 	"encoding/base64"
 	"fmt"
+	"net"
 	"net/url"
 	"strconv"
 	"strings"
@@ -31,7 +32,8 @@ const (
 	ReporterSemaphore = "semaphore"
 )
 
-// LocalBootRules overrides the local boot variant per manufacturer. Keys are lower case and
+// LocalBootRules overrides the local boot variant per manufacturer.
+// In BOOTPILOT_LOCAL_BOOT_RULES a manufacturer name cannot contain a comma or "=": a comma ends the entry. Keys are lower case and
 // trimmed; look values up with For.
 type LocalBootRules map[string]core.LocalBoot
 
@@ -51,9 +53,12 @@ func normalizeManufacturer(s string) string {
 // SemaphoreSettings is the access to the Semaphore API, used by the semaphore reporter.
 type SemaphoreSettings struct {
 	URL       *url.URL
-	Token     string
+	Token     string `json:"-"`
 	ProjectID int64
 }
+
+// GoString makes %#v print the masked form, not the Go-syntax dump with the token.
+func (s SemaphoreSettings) GoString() string { return s.String() }
 
 // String describes the settings without the token.
 func (s SemaphoreSettings) String() string {
@@ -68,11 +73,11 @@ type Settings struct {
 
 	Inventory     string
 	NetBoxURL     *url.URL
-	NetBoxToken   string
+	NetBoxToken   string `json:"-"`
 	NetBoxTimeout time.Duration
 	StaticFile    string
 
-	CallbackKey []byte
+	CallbackKey []byte `json:"-"`
 
 	MenuTimeout       time.Duration
 	ReinstallDeadline time.Duration
@@ -100,6 +105,9 @@ func (s Settings) String() string {
 		strings.Join(s.Installers, ","), strings.Join(s.Reporters, ","), len(s.SeedKeys), s.Semaphore,
 	)
 }
+
+// GoString makes %#v print the masked form, not the Go-syntax dump with the secrets.
+func (s Settings) GoString() string { return s.String() }
 
 func mask(v string) string {
 	if v == "" {
@@ -143,7 +151,7 @@ func (l *loader) str(name, def string) string {
 
 // httpURL parses a required (or, with required false, optional) http or https URL without a
 // user part.
-func (l *loader) httpURL(name string, required bool) *url.URL {
+func (l *loader) httpURL(name string, required, noQuery bool) *url.URL {
 	raw := l.getenv(name)
 	if raw == "" {
 		if required {
@@ -163,10 +171,27 @@ func (l *loader) httpURL(name string, required bool) *url.URL {
 		l.fail(name, "must not contain a user part")
 	case u.Fragment != "":
 		l.fail(name, "must not contain a fragment")
+	case noQuery && u.RawQuery != "":
+		l.fail(name, "must not contain a query string")
 	default:
 		return u
 	}
 	return nil
+}
+
+// listen reads the listen address: host:port with a numeric port (the host may be empty).
+func (l *loader) listen() string {
+	const name = "BOOTPILOT_LISTEN"
+	addr := l.str(name, ":8080")
+	_, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		l.fail(name, "want host:port, for example :8080")
+		return addr
+	}
+	if _, err := strconv.ParseUint(port, 10, 16); err != nil {
+		l.fail(name, "port must be a number from 0 to 65535")
+	}
+	return addr
 }
 
 func (l *loader) duration(name string, def time.Duration) time.Duration {
@@ -288,7 +313,7 @@ func (l *loader) semaphore(active bool) SemaphoreSettings {
 	if !active {
 		return SemaphoreSettings{}
 	}
-	s := SemaphoreSettings{URL: l.httpURL("BOOTPILOT_SEMAPHORE_URL", true)}
+	s := SemaphoreSettings{URL: l.httpURL("BOOTPILOT_SEMAPHORE_URL", true, true)}
 	if s.Token = l.getenv("BOOTPILOT_SEMAPHORE_TOKEN"); s.Token == "" {
 		l.fail("BOOTPILOT_SEMAPHORE_TOKEN", "required while the semaphore reporter is active")
 	}
@@ -312,15 +337,15 @@ func Load(getenv func(string) string) (Settings, error) {
 	l := &loader{getenv: getenv}
 	var s Settings
 
-	s.Listen = l.str("BOOTPILOT_LISTEN", ":8080")
-	s.PublicURL = l.httpURL("BOOTPILOT_PUBLIC_URL", true)
-	s.AssetsURL = l.httpURL("BOOTPILOT_ASSETS_URL", true)
+	s.Listen = l.listen()
+	s.PublicURL = l.httpURL("BOOTPILOT_PUBLIC_URL", true, false)
+	s.AssetsURL = l.httpURL("BOOTPILOT_ASSETS_URL", true, false)
 	s.CallbackKey = l.callbackKey()
 
 	s.Inventory = l.getenv("BOOTPILOT_INVENTORY")
 	switch s.Inventory {
 	case InventoryNetBox:
-		s.NetBoxURL = l.httpURL("BOOTPILOT_NETBOX_URL", true)
+		s.NetBoxURL = l.httpURL("BOOTPILOT_NETBOX_URL", true, true)
 		if s.NetBoxToken = l.getenv("BOOTPILOT_NETBOX_TOKEN"); s.NetBoxToken == "" {
 			l.fail("BOOTPILOT_NETBOX_TOKEN", "required with inventory netbox")
 		}

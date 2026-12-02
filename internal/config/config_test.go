@@ -4,6 +4,7 @@ package config
 
 import (
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
@@ -155,6 +156,7 @@ func TestLoad(t *testing.T) {
 		"BOOTPILOT_NETBOX_TOKEN", "nb-token-value",
 	}
 	short := base64.StdEncoding.EncodeToString([]byte(strings.Repeat("k", 16)))
+	almost := base64.StdEncoding.EncodeToString([]byte(strings.Repeat("k", 31)))
 
 	tests := []struct {
 		name string
@@ -167,6 +169,7 @@ func TestLoad(t *testing.T) {
 		{"missing inventory", without(minimalEnv(), "BOOTPILOT_INVENTORY"), "BOOTPILOT_INVENTORY"},
 		{"unknown inventory", with(minimalEnv(), "BOOTPILOT_INVENTORY", "csv"), "BOOTPILOT_INVENTORY"},
 		{"key of 16 bytes", with(minimalEnv(), "BOOTPILOT_CALLBACK_KEY", short), "BOOTPILOT_CALLBACK_KEY"},
+		{"key of 31 bytes", with(minimalEnv(), "BOOTPILOT_CALLBACK_KEY", almost), "BOOTPILOT_CALLBACK_KEY"},
 		{"key not base64", with(minimalEnv(), "BOOTPILOT_CALLBACK_KEY", "%%%not-base64%%%"), "BOOTPILOT_CALLBACK_KEY"},
 		{"ftp url", with(minimalEnv(), "BOOTPILOT_PUBLIC_URL", "ftp://192.0.2.10/x"), "BOOTPILOT_PUBLIC_URL"},
 		{"tftp assets url", with(minimalEnv(), "BOOTPILOT_ASSETS_URL", "tftp://192.0.2.10/"), "BOOTPILOT_ASSETS_URL"},
@@ -188,6 +191,12 @@ func TestLoad(t *testing.T) {
 		{"semaphore project zero", with(minimalEnv(), append(semOK, "BOOTPILOT_SEMAPHORE_PROJECT_ID", "0")...), "BOOTPILOT_SEMAPHORE_PROJECT_ID"},
 		{"semaphore project not a number", with(minimalEnv(), append(semOK, "BOOTPILOT_SEMAPHORE_PROJECT_ID", "x")...), "BOOTPILOT_SEMAPHORE_PROJECT_ID"},
 		{"semaphore url with user part", with(minimalEnv(), append(semOK, "BOOTPILOT_SEMAPHORE_URL", "http://u@192.0.2.20")...), "BOOTPILOT_SEMAPHORE_URL"},
+		{"netbox url with query", with(minimalEnv(), append(netboxOK, "BOOTPILOT_NETBOX_URL", "http://netbox:8080/?x=1")...), "BOOTPILOT_NETBOX_URL: must not contain a query string"},
+		{"semaphore url with query", with(minimalEnv(), append(semOK, "BOOTPILOT_SEMAPHORE_URL", "http://192.0.2.20:3000/?x=1")...), "BOOTPILOT_SEMAPHORE_URL: must not contain a query string"},
+		{"listen without port", with(minimalEnv(), "BOOTPILOT_LISTEN", "localhost"), "BOOTPILOT_LISTEN"},
+		{"listen port not a number", with(minimalEnv(), "BOOTPILOT_LISTEN", ":http"), "BOOTPILOT_LISTEN"},
+		{"listen port too large", with(minimalEnv(), "BOOTPILOT_LISTEN", ":70000"), "BOOTPILOT_LISTEN"},
+		{"listen bare number", with(minimalEnv(), "BOOTPILOT_LISTEN", "8080"), "BOOTPILOT_LISTEN"},
 		{"netbox without url", with(minimalEnv(), "BOOTPILOT_INVENTORY", "netbox", "BOOTPILOT_NETBOX_TOKEN", "t"), "BOOTPILOT_NETBOX_URL"},
 		{"netbox without token", with(minimalEnv(), "BOOTPILOT_INVENTORY", "netbox", "BOOTPILOT_NETBOX_URL", "http://netbox:8080"), "BOOTPILOT_NETBOX_TOKEN"},
 		{"netbox url with user part", with(minimalEnv(), append(netboxOK, "BOOTPILOT_NETBOX_URL", "http://u@netbox:8080")...), "BOOTPILOT_NETBOX_URL"},
@@ -238,7 +247,7 @@ func TestLoadRejectedValuesStayOutOfErrors(t *testing.T) {
 	for _, name := range []string{
 		"BOOTPILOT_PUBLIC_URL", "BOOTPILOT_ASSETS_URL", "BOOTPILOT_INVENTORY", "BOOTPILOT_NETBOX_TIMEOUT",
 		"BOOTPILOT_MENU_TIMEOUT", "BOOTPILOT_LOCAL_BOOT", "BOOTPILOT_LOCAL_BOOT_RULES", "BOOTPILOT_INSTALLERS",
-		"BOOTPILOT_REPORTERS", "BOOTPILOT_INSTALL_SSH_KEYS", "BOOTPILOT_CALLBACK_KEY",
+		"BOOTPILOT_REPORTERS", "BOOTPILOT_INSTALL_SSH_KEYS", "BOOTPILOT_CALLBACK_KEY", "BOOTPILOT_LISTEN",
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := Load(getenvOf(with(minimalEnv(), name, secret)))
@@ -315,6 +324,24 @@ func TestSettingsStringMasks(t *testing.T) {
 		for _, secret := range []string{"nb-secret-token", "sem-secret-token", keyB64, keyRaw, "EXAMPLEEXAMPLE"} {
 			if strings.Contains(out, secret) {
 				t.Errorf("%s leaks %q: %s", name, secret, out)
+			}
+		}
+	}
+	// %#v must not fall back to the Go-syntax dump, and JSON must not carry the secrets.
+	if got := fmt.Sprintf("%#v", s); got != s.String() {
+		t.Errorf("%%#v = %s, want the masked String()", got)
+	}
+	if got := fmt.Sprintf("%#v", s.Semaphore); got != s.Semaphore.String() {
+		t.Errorf("%%#v of semaphore = %s", got)
+	}
+	for name, v := range map[string]any{"Settings": s, "&Settings": &s, "Semaphore": s.Semaphore} {
+		b, err := json.Marshal(v)
+		if err != nil {
+			t.Fatalf("%s: Marshal: %v", name, err)
+		}
+		for _, secret := range []string{"nb-secret-token", "sem-secret-token", keyB64, keyRaw} {
+			if strings.Contains(string(b), secret) {
+				t.Errorf("JSON of %s leaks %q: %s", name, secret, b)
 			}
 		}
 	}
