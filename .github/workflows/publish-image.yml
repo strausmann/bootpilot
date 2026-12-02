@@ -9,12 +9,22 @@ on:
         description: "Version without the leading v, for example 0.1.0 or 0.1.0-rc.1"
         required: true
         type: string
+      floating:
+        description: "Also move the X.Y, X and latest tags (releases only, never a backfill of an older version)"
+        required: false
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       version:
         description: "Version without the leading v, for example 0.1.0 or 0.1.0-rc.1"
         required: true
         type: string
+      floating:
+        description: "Also move the X.Y, X and latest tags (releases only, never a backfill of an older version)"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -53,12 +63,14 @@ jobs:
         with:
           username: ${{ env.DOCKERHUB_USERNAME }}
           password: ${{ env.DOCKERHUB_TOKEN }}
-      # A release gets the cascade X.Y.Z, X.Y, X, latest. A release candidate (X.Y.Z-rc.N) gets its
-      # own tag only, so `latest` and the minor/major tags never point at a candidate.
+      # A release called from release.yml (floating: true) gets the cascade X.Y.Z, X.Y, X, latest. A
+      # release candidate (X.Y.Z-rc.N) and a manual backfill get their own tag only, so `latest` and
+      # the minor/major tags never point at a candidate or move back to an older version.
       - name: Compute image tags
         id: tags
         env:
           V: ${{ inputs.version }}
+          FLOATING: ${{ inputs.floating }}
         run: |
           {
             echo 'list<<TAGS'
@@ -67,6 +79,7 @@ jobs:
               case "$V" in
                 *-*) ;;
                 *)
+                  [ "$FLOATING" = true ] || continue
                   echo "$img:${V%.*}"
                   echo "$img:${V%%.*}"
                   echo "$img:latest"

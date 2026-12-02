@@ -6,8 +6,10 @@
 
 FROM --platform=$BUILDPLATFORM golang:1.27-bookworm AS build
 
-ARG TARGETOS=linux
-ARG TARGETARCH=amd64
+# Automatic platform arguments: declared without a value so BuildKit fills in the target platform.
+# A default here would override it and every platform would get an amd64 binary.
+ARG TARGETOS
+ARG TARGETARCH
 ARG VERSION=dev
 ARG REVISION=unknown
 ARG CREATED=unknown

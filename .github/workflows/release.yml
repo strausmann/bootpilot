@@ -59,6 +59,7 @@ jobs:
     uses: ./.github/workflows/publish-image.yml
     with:
       version: ${{ needs.release.outputs.version }}
+      floating: true
     secrets: inherit
     permissions:
       contents: read

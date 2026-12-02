@@ -83,10 +83,17 @@ jobs:
           docker image inspect bootpilot:ci --format '{{json .Config.Healthcheck.Test}}' | grep -q healthcheck
           docker image inspect bootpilot:ci --format '{{index .Config.Labels "org.opencontainers.image.licenses"}}' | grep -qx 'AGPL-3.0-or-later'
       # The final stage runs no command, so the arm64 image is built by cross-compiling, without
-      # emulation. Nothing is pushed.
-      - name: Build amd64 and arm64 (no push)
+      # emulation. Nothing is pushed; the binary inside is inspected instead of trusting the label.
+      - name: Build arm64 and check the binary architecture
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
-          platforms: linux/amd64,linux/arm64
-          push: false
+          platforms: linux/arm64
+          load: true
+          tags: bootpilot:ci-arm64
+      - run: |
+          id=$(docker create --platform linux/arm64 bootpilot:ci-arm64)
+          docker cp "$id:/bootpilot" /tmp/bootpilot-arm64
+          docker rm "$id" >/dev/null
+          file /tmp/bootpilot-arm64
+          file /tmp/bootpilot-arm64 | grep -q 'ARM aarch64'
