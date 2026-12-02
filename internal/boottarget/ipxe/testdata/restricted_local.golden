@@ -1,0 +1,5 @@
+#!ipxe
+echo Bootpilot - node-test-01
+echo MAC 02:00:00:00:00:01
+echo Restricted, starting from the local disk
+exit 1

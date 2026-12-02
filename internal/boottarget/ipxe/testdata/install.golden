@@ -1,0 +1,24 @@
+#!ipxe
+echo Autoinstall for node-test-01.
+echo Report: curl -fsS -X POST http://192.0.2.10:8081/v1/report?mac=02:00:00:00:00:01
+kernel http://192.0.2.20:8082/ubuntu/vmlinuz initrd=initrd root=/dev/ram0 ramdisk_size=4194304 ip=dhcp url=http://192.0.2.20:8082/ubuntu/live-server.iso cloud-config-url=/dev/null autoinstall ds=nocloud;s=http://192.0.2.10:8081/v1/seed/02-00-00-00-00-01/ --- || goto fail
+initrd http://192.0.2.20:8082/ubuntu/initrd || goto fail
+shim http://192.0.2.20:8082/ubuntu/bootx64.efi || goto fail
+boot || goto fail
+:fail
+echo The installation could not start, back to the menu
+sleep 5
+echo Bootpilot - node-test-01
+menu Bootpilot - node-test-01
+item --key l local Boot from local disk
+item --key i install Install the operating system
+item --key s shell iPXE shell
+choose --timeout 30000 --default local bp_target || goto local
+goto ${bp_target}
+:install
+chain http://192.0.2.10:8081/v1/install?mac=02%3A00%3A00%3A00%3A00%3A01 || goto local
+:shell
+shell
+goto local
+:local
+exit 0

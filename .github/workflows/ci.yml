@@ -61,7 +61,9 @@ jobs:
             internal/core:85 \
             internal/callback:90 \
             internal/config:75 \
-            internal/inventory/static:75
+            internal/inventory/static:75 \
+            internal/boottarget/ipxe:75 \
+            internal/reporter/logreporter:75
       - name: Core imports no provider implementation (ADR-0001)
         run: ./scripts/check-core-imports.sh
 
