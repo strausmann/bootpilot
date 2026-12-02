@@ -5,6 +5,7 @@ package broker
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/strausmann/bootpilot/internal/core"
 	"github.com/strausmann/bootpilot/internal/provider"
@@ -53,6 +54,11 @@ func (s *Service) Install(ctx context.Context, id core.Identity, manual bool) (p
 	}
 
 	since := core.Now(now)
+	if !since.After(m.StateSince) {
+		// The token signs whole seconds. A start in the same second as the previous one (a retry
+		// right after a failure) would reproduce the previous token and revive it.
+		since = core.Now(m.StateSince).Add(time.Second)
+	}
 	if err := s.setState(ctx, m.Ref, core.StateChange{State: core.StateInProgress, Since: since}); err != nil {
 		return provider.InstallSpec{}, fallback, fmt.Errorf("broker: start installation: %w", err)
 	}

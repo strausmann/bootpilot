@@ -458,6 +458,36 @@ func TestInstallAfterExpiryStartsANewInstallation(t *testing.T) {
 	}
 }
 
+func TestInstallInTheSameSecondGetsAFreshToken(t *testing.T) {
+	// failure, then a retry within the same whole second: the signed time has one-second
+	// precision, so the new start must still differ from the old one
+	f := newFixture(t, machine(nil), nil)
+	ctx := context.Background()
+	if _, _, err := f.svc.Install(ctx, identity(testMAC), true); err != nil {
+		t.Fatal(err)
+	}
+	oldTok := f.installer.lastPrepTok
+	if err := f.svc.Report(ctx, testMAC, oldTok, provider.Result{Event: provider.EventFailure}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := f.svc.Install(ctx, identity(testMAC), true); err != nil {
+		t.Fatal(err)
+	}
+	if f.installer.lastPrepTok == oldTok {
+		t.Fatal("the retry got the token of the failed installation")
+	}
+	before := f.reporter.count()
+	if err := f.svc.Report(ctx, testMAC, oldTok, provider.Result{Event: provider.EventSuccess}); !errors.Is(err, core.ErrBadToken) {
+		t.Errorf("old token on the new installation: err = %v, want ErrBadToken", err)
+	}
+	if f.reporter.count() != before {
+		t.Error("a reporter ran for the old token")
+	}
+	if _, err := f.svc.Seed(ctx, testMAC, oldTok, "user-data"); !errors.Is(err, core.ErrNotFound) {
+		t.Errorf("Seed with the old token: err = %v", err)
+	}
+}
+
 func TestInstallConcurrentOnce(t *testing.T) {
 	f := newFixture(t, machine(nil), nil)
 	f.inv.setStateDelay = 10 * time.Millisecond
