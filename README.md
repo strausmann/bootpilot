@@ -67,7 +67,7 @@ npm install                                    # installs the commit-message hoo
 gofmt -s -l .                                  # must print nothing
 go vet ./...
 go test ./... -race -coverprofile=cover.out
-./scripts/coverage-gate-strict.sh cover.out cmd/bootpilot:60
+./scripts/coverage-gate-strict.sh cover.out cmd/bootpilot:60 internal/core:85 internal/callback:90
 ./scripts/check-core-imports.sh
 golangci-lint run ./...
 docker build -t bootpilot:local .
